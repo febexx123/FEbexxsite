@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FedEx — Shipment Tracking & Cargo Visibility</title>
+  <style>
+    :root {
+      --purple: #4D148C;
+      --purple-dark: #380d68;
+      --orange: #FF6600;
+      --orange-hover: #e55b00;
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { background: var(--purple); color: #fff; position: sticky; top: 0; z-index: 40; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
+    .nav-wrap { max-width: 1180px; margin: 0 auto; padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; }
+    .logo { font-size: 1.65rem; font-weight: 900; letter-spacing: -1px; cursor: pointer; display: flex; align-items: center; gap: 2px; }
+    .logo span { color: var(--orange); }
+    nav { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+    nav button { background: transparent; border: none; color: #f3e8ff; font-size: 0.85rem; padding: 0.4rem 0.65rem; border-radius: 6px; cursor: pointer; font-weight: 500; }
+    nav button:hover, nav button.active { background: rgba(255,255,255,0.16); color: #fff; }
+    .nav-actions { display: flex; gap: 0.5rem; align-items: center; }
+    .btn { background: var(--orange); color: #fff; border: none; padding: 0.55rem 1.1rem; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: 0.15s; }
+    .btn:hover { background: var(--orange-hover); }
+    .btn-purple { background: var(--purple); }
+    .btn-purple:hover { background: var(--purple-dark); }
+    .btn-outline { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); }
+    .btn-outline:hover { background: #f3e8ff; }
+    .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+    .btn-danger { background: var(--danger); }
+    .container { max-width: 1180px; margin: 1.25rem auto; padding: 0 1rem 4rem; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .hero { background: linear-gradient(135deg, var(--purple) 0%, #2e0a57 100%); color: #fff; border-radius: 14px; padding: 2.5rem 2rem; margin-bottom: 1.5rem; }
+    .hero h1 { font-size: 2.1rem; margin-bottom: 0.4rem; }
+    .hero .tagline { font-size: 1.15rem; color: #ffd8be; font-weight: 600; margin-bottom: 0.75rem; }
+    .hero p { max-width: 680px; color: #e9d5ff; margin-bottom: 1.4rem; }
+    .track-box { display: flex; gap: 0.5rem; max-width: 560px; flex-wrap: wrap; }
+    .track-box input { flex: 1; min-width: 220px; padding: 0.75rem 1rem; border-radius: 6px; border: none; font-size: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .grid { display: grid; gap: 1rem; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge-info { background: #ede9fe; color: var(--purple); }
+    .badge-transit { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .alert { padding: 0.85rem 1rem; border-radius: 8px; margin-top: 0.75rem; font-weight: 500; }
+    .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert-ok { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+    .alert-hold { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; margin-bottom: 1rem; }
+    .progress-bar { display: flex; justify-content: space-between; position: relative; margin: 1.25rem 0; gap: 0.25rem; flex-wrap: wrap; }
+    .step { flex: 1; min-width: 110px; text-align: center; padding: 0.5rem 0.25rem; }
+    .step .dot { width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 0.35rem; background: #e5e7eb; color: #6b7280; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
+    .step.done .dot { background: var(--purple); color: #fff; }
+    .step.current .dot { background: var(--orange); color: #fff; box-shadow: 0 0 0 5px rgba(255,102,0,0.22); }
+    .step .label { font-size: 0.78rem; font-weight: 600; }
+    .step.waiting .label { color: #9ca3af; }
+    .step .sub { font-size: 0.7rem; color: var(--muted); }
+    .status-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; }
+    .status-strip .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.4px; color: #9a3412; font-weight: 700; }
+    .status-strip .v { font-size: 0.95rem; font-weight: 700; color: #1f2937; }
+    .flight-card { background: #f8f5fc; border: 1px solid #ddd6fe; border-radius: 10px; padding: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+    .flight-point { min-width: 120px; }
+    .flight-code { font-size: 1.45rem; font-weight: 800; color: var(--purple); }
+    .flight-line { flex: 1; min-width: 120px; text-align: center; border-bottom: 2px dashed var(--purple); padding-bottom: 0.25rem; color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+    .map-wrap { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; overflow: hidden; }
+    .map-wrap svg { width: 100%; height: auto; display: block; cursor: crosshair; }
+    .timeline { border-left: 3px solid var(--purple); padding-left: 1rem; margin-left: 0.5rem; }
+    .tl-item { position: relative; margin-bottom: 1rem; }
+    .tl-item::before { content: ""; position: absolute; left: -1.42rem; top: 0.3rem; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); border: 2px solid #fff; }
+    .tl-item.hold::before { background: var(--warning); }
+    .tl-date { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .field { margin-bottom: 0.75rem; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem; color: #374151; }
+    .field input, .field select, .field textarea { width: 100%; padding: 0.5rem 0.65rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+    .tab-btn { background: #f3f4f6; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+    .tab-btn.active { background: var(--purple); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--border); }
+    th { background: #f9fafb; font-weight: 700; }
+    .chat-fab { position: fixed; right: 18px; bottom: 18px; background: var(--purple); color: #fff; border: none; border-radius: 999px; padding: 0.8rem 1.2rem; font-weight: 700; box-shadow: 0 6px 20px rgba(77,20,140,0.35); cursor: pointer; z-index: 50; }
+    .chat-box { position: fixed; right: 18px; bottom: 72px; width: 320px; max-width: calc(100vw - 36px); background: #fff; border-radius: 12px; box-shadow: 0 12px 35px rgba(0,0,0,0.2); border: 1px solid var(--border); display: none; flex-direction: column; z-index: 50; overflow: hidden; }
+    .chat-box.open { display: flex; }
+    .chat-head { background: var(--purple); color: #fff; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+    .chat-msgs { height: 240px; overflow-y: auto; padding: 0.75rem; background: #f9fafb; display: flex; flex-direction: column; gap: 0.5rem; }
+    .msg { max-width: 82%; padding: 0.45rem 0.7rem; border-radius: 8px; font-size: 0.84rem; }
+    .msg.user { align-self: flex-end; background: var(--purple); color: #fff; }
+    .msg.admin { align-self: flex-start; background: #e5e7eb; color: #111827; }
+    .chat-input { display: flex; border-top: 1px solid var(--border); }
+    .chat-input input { flex: 1; border: none; padding: 0.65rem; outline: none; }
+    footer { background: #1f2937; color: #d1d5db; padding: 1.5rem 1rem; text-align: center; font-size: 0.84rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="nav-wrap">
+    <div class="logo" onclick="showPage('home')">Fed<span>Ex</span></div>
+    <nav id="topNav">
+      <button data-page="home" class="active" onclick="showPage('home')" data-i18n="navHome">Home</button>
+      <button data-page="track" onclick="showPage('track')" data-i18n="navTrack">Track Shipment</button>
+      <button data-page="details" onclick="showPage('details')" data-i18n="navDetails">Shipment Details</button>
+      <button data-page="history" onclick="showPage('history')" data-i18n="navHistory">Tracking History</button>
+      <button data-page="services" onclick="showPage('services')" data-i18n="navServices">Shipping Services</button>
+      <button data-page="contact" onclick="showPage('contact')" data-i18n="navContact">Contact Us</button>
+      <button data-page="faq" onclick="showPage('faq')" data-i18n="navFaq">FAQ</button>
+      <button data-page="privacy" onclick="showPage('privacy')" data-i18n="navPrivacy">Privacy</button>
+      <button data-page="terms" onclick="showPage('terms')" data-i18n="navTerms">Terms</button>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-sm btn-outline" onclick="toggleLang()" id="langBtn">中文</button>
+      <button class="btn btn-sm" onclick="showPage('admin')" data-i18n="navAdmin">Admin</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- 1. HOME -->
+  <section id="page-home" class="page active">
+    <div class="hero">
+      <h1 data-i18n="heroTitle">Welcome to FedEx</h1>
+      <div class="tagline" data-i18n="heroTag">Your packages. Your journey. Your visibility.</div>
+      <p data-i18n="heroSub">Stay informed about your shipments with convenient package tracking and shipment information.</p>
+      <div class="track-box">
+        <input id="homeTrackInput" type="text" placeholder="Enter your tracking number" autocomplete="off" onkeypress="if(event.key==='Enter') runTrackFrom('homeTrackInput')" />
+        <button class="btn" onclick="runTrackFrom('homeTrackInput')" data-i18n="trackBtn">Track Shipment</button>
+      </div>
+      <div id="homeTrackError"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-bottom:0.75rem;" data-i18n="servicesTitle">Our Services</h2>
+      <div class="grid grid-3">
+        <div class="card" style="margin:0;"><strong data-i18n="svcDomTitle">Domestic shipping</strong><p class="muted" data-i18n="svcDomDesc">Reliable delivery across mainland China hubs.</p></div>
+        <div class="card" style="margin:0;"><strong data-i18n="svcIntlTitle">International shipping</strong><p class="muted" data-i18n="svcIntlDesc">Express air cargo from Singapore (SIN) to China.</p></div>
+        <div class="card" style="margin:0;"><strong data-i18n="svcExpTitle">Express delivery</strong><p class="muted" data-i18n="svcExpDesc">Time-definite priority air & courier transit.</p></div>
+        <div class="card" style="margin:0;"><strong data-i18n="svcTrackTitle">Package tracking</strong><p class="muted" data-i18n="svcTrackDesc">Exact-match tracking ID validation & live map.</p></div>
+        <div class="card" style="margin:0;"><strong data-i18n="svcNotifTitle">Shipment notifications</strong><p class="muted" data-i18n="svcNotifDesc">Stay informed from collection through delivery.</p></div>
+        <div class="card" style="margin:0;"><strong data-i18n="svcDelivTitle">Delivery information</strong><p class="muted" data-i18n="svcDelivDesc">Flight takeoff/arrival schedules & proof of delivery.</p></div>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 data-i18n="easierTitle">Shipping made easier</h3>
+        <p class="muted" data-i18n="easierDesc">We make it easier to stay informed about your shipments, from collection through delivery. Track confidently. Stay informed.</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="assistTitle">Need assistance?</h3>
+        <p class="muted" data-i18n="assistDesc">Our customer support team is available to help with shipment inquiries, tracking questions and delivery information.</p>
+        <button class="btn btn-purple btn-sm" style="margin-top:0.5rem;" onclick="toggleChat(true)" data-i18n="openChatBtn">Open Live Chat</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. TRACK SHIPMENT -->
+  <section id="page-track" class="page">
+    <div class="card">
+      <h2 data-i18n="trackPageTitle">Track your shipment</h2>
+      <p class="muted" style="margin-bottom:0.75rem;" data-i18n="trackPageSub">Enter your FedEx tracking number below to view the latest available shipment information, delivery progress and estimated arrival date.</p>
+      <div class="track-box" style="max-width:100%;">
+        <input id="trackInput" type="text" placeholder="Enter your tracking number" autocomplete="off" style="border:1px solid #d1d5db;" onkeypress="if(event.key==='Enter') runTrackFrom('trackInput')" />
+        <button class="btn" onclick="runTrackFrom('trackInput')" data-i18n="trackShortBtn">Track</button>
+      </div>
+      <div id="trackError"></div>
+    </div>
+    <div id="trackResult"></div>
+  </section>
+
+  <!-- 3. SHIPMENT DETAILS -->
+  <section id="page-details" class="page">
+    <div class="card" id="detailsContainer">
+      <p class="muted">Search for a tracking number on the <strong>Track Shipment</strong> page first to view full package details, photo, and What's Inside manifest.</p>
+    </div>
+  </section>
+
+  <!-- 4. TRACKING HISTORY -->
+  <section id="page-history" class="page">
+    <div class="card" id="historyContainer">
+      <p class="muted">Search for a tracking number on the <strong>Track Shipment</strong> page first to view its complete event timeline.</p>
+    </div>
+  </section>
+
+  <!-- 5. SHIPPING SERVICES -->
+  <section id="page-services" class="page">
+    <div class="card">
+      <h2 data-i18n="servicesTitle">Shipping Services</h2>
+      <div class="grid grid-2" style="margin-top:0.75rem;">
+        <div class="card" style="margin:0;"><strong>FedEx International Priority (SIN → China)</strong><p class="muted">Direct air cargo from Singapore Changi (SIN) to Shenzhen (SZX), Guangzhou (CAN), Shanghai (PVG), and Beijing (PEK). Typical door-to-door: 1–3 business days.</p></div>
+        <div class="card" style="margin:0;"><strong>Domestic China Express</strong><p class="muted">Hub-to-hub parcel and freight delivery across all major Chinese cities with real-time map tracking.</p></div>
+        <div class="card" style="margin:0;"><strong>Freight & Heavy Cargo</strong><p class="muted">Priority handling for palletized and oversized shipments with complete customs clearance updates.</p></div>
+        <div class="card" style="margin:0;"><strong>Document Courier</strong><p class="muted">Secure envelope delivery with signature confirmation and audit-logged handoffs.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. CONTACT US -->
+  <section id="page-contact" class="page">
+    <div class="card">
+      <h2 data-i18n="navContact">Contact Us</h2>
+      <p class="muted" style="margin-bottom:1rem;">Submit a complaint or tracking inquiry directly to our admin inbox, or use the floating Live Chat button.</p>
+      <div class="field"><label>Your Name</label><input id="ctName" placeholder="Your full name" /></div>
+      <div class="field"><label>Tracking ID (optional)</label><input id="ctTrack" placeholder="Tracking number" /></div>
+      <div class="field"><label>Message / Complaint</label><textarea id="ctMsg" rows="4" placeholder="Describe your inquiry..."></textarea></div>
+      <button class="btn" onclick="submitSupportForm()">Send to Support</button>
+      <div id="ctStatus"></div>
+    </div>
+  </section>
+
+  <!-- 7. FAQ -->
+  <section id="page-faq" class="page">
+    <div class="card">
+      <h2 data-i18n="navFaq">Frequently Asked Questions</h2>
+      <div style="margin-top:0.75rem; display:grid; gap:0.75rem;">
+        <div><strong>Why does my tracking number say not found?</strong><p class="muted">Tracking numbers require an exact match. If even one character or digit is mistyped, the shipment will not display for security.</p></div>
+        <div><strong>What time zone are Singapore to China flight times in?</strong><p class="muted">Both Singapore (SGT) and China (CST) are UTC+8, so takeoff and landing times share the same local clock.</p></div>
+        <div><strong>How do I contact support?</strong><p class="muted">Click the Live Chat button in the bottom-right corner or use the Contact Us form to send a message directly to the admin inbox.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. PRIVACY -->
+  <section id="page-privacy" class="page">
+    <div class="card">
+      <h2 data-i18n="navPrivacy">Privacy Policy</h2>
+      <p class="muted" style="margin-top:0.5rem;">Public tracking pages only display shipment progress and authorized package information. Visitors cannot modify shipment records. Full API credentials and administrator authentication are kept private.</p>
+    </div>
+  </section>
+
+  <!-- 9. TERMS -->
+  <section id="page-terms" class="page">
+    <div class="card">
+      <h2 data-i18n="navTerms">Terms & Conditions</h2>
+      <p class="muted" style="margin-top:0.5rem;">Tracking information is provided for shipment visibility only. Unauthorized attempts to alter tracking data or access the administrator portal are prohibited and logged.</p>
+    </div>
+  </section>
+
+  <!-- 10. ADMIN DASHBOARD -->
+  <section id="page-admin" class="page">
+    <div id="adminLoginCard" class="card" style="max-width:420px; margin:2rem auto;">
+      <h2>Administrator Login</h2>
+      <p class="muted" style="margin-bottom:0.75rem;">Enter your administrator passcode to continue.</p>
+      <div class="field"><input id="adminPassInput" type="password" placeholder="Administrator passcode" autocomplete="off" onkeypress="if(event.key==='Enter') adminLogin()" /></div>
+      <button class="btn btn-purple" style="width:100%;" onclick="adminLogin()">Sign In</button>
+      <div id="adminLoginErr"></div>
+    </div>
+
+    <div id="adminPanel" style="display:none;">
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div><strong>Admin Dashboard</strong> <span class="badge badge-ok">Authenticated</span></div>
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-outline" onclick="exportCSV()">Export CSV</button>
+          <button class="btn btn-sm btn-outline" onclick="exportJSON()">Export JSON</button>
+          <button class="btn btn-sm btn-danger" onclick="adminLogout()">Log Out</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchAdminTab('shipments', this)">Shipments & Map Control</button>
+        <button class="tab-btn" onclick="switchAdminTab('create', this)">+ Add / Edit Package</button>
+        <button class="tab-btn" onclick="switchAdminTab('inbox', this)">Live Chat & Support Inbox</button>
+        <button class="tab-btn" onclick="switchAdminTab('audit', this)">Audit Logs</button>
+      </div>
+
+      <!-- TAB: SHIPMENTS & MAP -->
+      <div id="adm-shipments">
+        <div class="card">
+          <h3>Active Shipments</h3>
+          <div style="overflow-x:auto; margin-top:0.5rem;">
+            <table id="admShipTable"></table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Interactive China Map — Click Anywhere to Move Selected Package</h3>
+          <p class="muted" style="margin-bottom:0.5rem;">Select a package below, then click on the map or choose a quick city button to move its live pin and automatically add a tracking event.</p>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.75rem; align-items:center;">
+            <select id="mapShipSelect" onchange="renderAdmin()" style="padding:0.45rem; border:1px solid #d1d5db; border-radius:6px;"></select>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Singapore (SIN)', 335, 395)">Singapore (SIN)</button>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Shenzhen (SZX)', 405, 298)">Shenzhen</button>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Guangzhou (CAN)', 392, 286)">Guangzhou</button>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Shanghai (PVG)', 470, 215)">Shanghai</button>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Wuhan (WUH)', 405, 222)">Wuhan</button>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Chengdu (CTU)', 305, 228)">Chengdu</button>
+            <button class="btn btn-sm btn-outline" onclick="moveToPreset('Beijing (PEK)', 415, 132)">Beijing</button>
+          </div>
+          <div class="map-wrap" id="adminMapWrap"></div>
+        </div>
+      </div>
+
+      <!-- TAB: CREATE / EDIT -->
+      <div id="adm-create" style="display:none;">
+        <div class="card">
+          <h3 id="formTitle">Create New Shipment</h3>
+          <div class="grid grid-2" style="margin-top:0.75rem;">
+            <div class="field"><label>Tracking ID (Exact FedEx Number)</label><input id="fId" autocomplete="off" /></div>
+            <div class="field"><label>Shipment ID (Internal)</label><input id="fShipId" autocomplete="off" /></div>
+            <div class="field"><label>Sender Full Name</label><input id="fSender" /></div>
+            <div class="field"><label>Recipient Full Name</label><input id="fRecipient" /></div>
+            <div class="field"><label>Origin</label><input id="fOrigin" placeholder="Singapore (SIN)" /></div>
+            <div class="field"><label>Destination</label><input id="fDest" placeholder="Guangzhou, China (CAN)" /></div>
+            <div class="field"><label>Package Type</label><select id="fType"><option>Parcel</option><option>Document</option><option>Freight</option></select></div>
+            <div class="field"><label>Weight</label><input id="fWeight" placeholder="e.g. 4.2 kg" /></div>
+            <div class="field"><label>Service</label><input id="fService" value="FedEx International Priority" /></div>
+            <div class="field"><label>Current Status</label>
+              <select id="fStatus">
+                <option value="0">Shipment information received</option>
+                <option value="1">Picked up</option>
+                <option value="2">In transit</option>
+                <option value="3">Out for delivery</option>
+                <option value="4">Delivered</option>
+              </select>
+            </div>
+            <div class="field"><label>Ship Date</label><input id="fShipDate" placeholder="YYYY-MM-DD" /></div>
+            <div class="field"><label>Estimated Delivery</label><input id="fEta" placeholder="YYYY-MM-DD" /></div>
+            <div class="field"><label>Flight Number</label><input id="fFlight" placeholder="e.g. FX 608" /></div>
+            <div class="field"><label>Takeoff Time (SGT UTC+8)</label><input id="fTakeoff" placeholder="YYYY-MM-DD HH:MM SGT" /></div>
+            <div class="field"><label>Landing Time (CST UTC+8)</label><input id="fLanding" placeholder="YYYY-MM-DD HH:MM CST" /></div>
+            <div class="field"><label>Flight Duration</label><input id="fDuration" placeholder="e.g. 2h 30m left" /></div>
+            <div class="field"><label>Package Photo URL or Filename</label><input id="fPhoto" placeholder="e.g. package.jpg or https://..." /></div>
+            <div class="field"><label>What's Inside (Item List)</label><input id="fContents" placeholder="List items inside package" /></div>
+          </div>
+          <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+            <button class="btn" onclick="saveShipment()">Save Shipment</button>
+            <button class="btn btn-outline" onclick="clearForm()">Clear Form</button>
+          </div>
+          <div id="formMsg"></div>
+        </div>
+      </div>
+
+      <!-- TAB: INBOX -->
+      <div id="adm-inbox" style="display:none;">
+        <div class="card">
+          <h3>Live Chat Messages</h3>
+          <div id="admChatList" style="max-height:240px; overflow-y:auto; background:#f9fafb; padding:0.75rem; border-radius:8px; margin:0.5rem 0;"></div>
+          <div style="display:flex; gap:0.5rem;">
+            <input id="admChatReply" placeholder="Reply to visitor..." style="flex:1; padding:0.5rem; border:1px solid #d1d5db; border-radius:6px;" onkeypress="if(event.key==='Enter') sendAdminReply()" />
+            <button class="btn" onclick="sendAdminReply()">Send Reply</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Contact Form Complaints</h3>
+          <div id="admSupportList" class="muted">No requests yet.</div>
+        </div>
+      </div>
+
+      <!-- TAB: AUDIT -->
+      <div id="adm-audit" style="display:none;">
+        <div class="card">
+          <h3>Audit Log</h3>
+          <div id="admAuditList" style="font-family:monospace; font-size:0.82rem; max-height:300px; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Floating Live Chat -->
+<button class="chat-fab" onclick="toggleChat()">Live Chat</button>
+<div class="chat-box" id="chatBox">
+  <div class="chat-head"><span>FedEx Support Chat</span><button onclick="toggleChat(false)" style="background:none;border:none;color:#fff;font-size:1.1rem;cursor:pointer;">×</button></div>
+  <div class="chat-msgs" id="chatMsgs"></div>
+  <div class="chat-input">
+    <input id="chatInput" placeholder="Type a message..." onkeypress="if(event.key==='Enter') sendVisitorChat()" />
+    <button class="btn btn-sm" style="border-radius:0;" onclick="sendVisitorChat()">Send</button>
+  </div>
+</div>
+
+<footer>FedEx Tracking & Cargo Visibility Platform • UTC+8 (Singapore / China) Ready</footer>
+
+<script>
+  const STAGES = [
+    { name: 'Shipment information received', sub: 'Shipment registered', zhName: '已收到运单信息', zhSub: '运单已登记' },
+    { name: 'Picked up', sub: 'Collected by courier', zhName: '已揽收', zhSub: '快递员已取件' },
+    { name: 'In transit', sub: 'Held at Shanghai Customs HQ', zhName: '运输中', zhSub: '上海海关总部扣留查验' },
+    { name: 'Out for delivery', sub: 'Waiting', zhName: '派送中', zhSub: '等待中' },
+    { name: 'Delivered', sub: 'Waiting', zhName: '已签收', zhSub: '等待中' }
+  ];
+
+  const ZH_UI = {
+    pageTitle: 'FedEx — 货运追踪与货物可视化',
+    notFound: '未找到运单号。需要精确匹配——请核对编号后重试。',
+    trackingIdLabel: '运单号',
+    inTransitLabel: '运输中',
+    flightLabel: '货运航班',
+    viewDetails: '查看包裹详情',
+    viewHistory: '查看追踪历史',
+    detailsTitle: '包裹详情',
+    historyTitle: '追踪历史',
+    shipmentId: '内部运单编号',
+    sender: '寄件人',
+    recipient: '收件人',
+    origin: '始发地',
+    destination: '目的地',
+    pkgType: '包裹类型',
+    weight: '重量',
+    service: '服务类型',
+    shipDate: '寄出日期',
+    eta: '预计送达',
+    contents: '内件清单',
+    curHubLabel: '当前节点',
+    nextStopLabel: '下一站',
+    timeLeftLabel: '剩余预计时间'
+  };
+
+  const ADMIN_PASSCODE_SHA256 = 'c91f3b49788b55fc64c8f6e0f0c2e6b05c7d0c4a0d5c845a2879f4a8e4163e6c';
+
+  const DEFAULT_DATA = {
+    lang: 'en',
+    shipments: [
+      {
+        id: 'FX-2026-88321',
+        shipmentId: 'SHP-88321',
+        sender: '齐小轩',
+        recipient: '黄少菊',
+        origin: 'Singapore (SIN)',
+        destination: 'Guangzhou, China (CAN)',
+        type: 'Freight',
+        weight: '3,250 kg',
+        service: 'FedEx SameDay Freight',
+        statusIndex: 2,
+        customsHold: true,
+        shipDate: '2026-12-23',
+        eta: 'Held at Shanghai Customs HQ · 2h 30m flight left to CAN after release',
+        flight: 'FX 608',
+        takeoff: '2026-12-23 08:00 SGT',
+        landing: '2026-12-23 13:30 CST (PVG)',
+        duration: '2h 30m left to CAN',
+        photo: 'package.jpg',
+        photos: ['ferrari-f8.jpg', 'golf-jeep.jpg', 'box.jpg'],
+        contents: '1x Ferrari F8 (Red), 1x Black Golf Jeep — crated & secured on heavy-duty air cargo pallets',
+        mapX: 470,
+        mapY: 215,
+        currentLocation: 'Held by Customs — Shanghai Customs Headquarters (PVG)',
+        zh: {
+          origin: '新加坡 (SIN)',
+          destination: '中国广州 (CAN)',
+          service: 'FedEx 当日达货运',
+          currentLocation: '海关扣留 — 上海海关总部 (PVG)',
+          contents: '1辆红色 Ferrari F8，1辆黑色高尔夫吉普车 — 已打木箱并固定于重型航空货盘'
+        },
+        events: [
+          {
+            time: '2026-12-23 18:20 UTC+8',
+            loc: 'Shanghai Customs Headquarters (PVG), China',
+            desc: 'Held by customs at Shanghai Customs Headquarters for inspection & clearance (onward transfer to Guangzhou: 2h 30m)',
+            zhLoc: '中国上海海关总部 (PVG)',
+            zhDesc: '包裹已被上海海关总部扣留查验与清关（放行后前往广州预计2小时30分钟）',
+            hold: true
+          },
+          {
+            time: '2026-12-23 13:30 UTC+8',
+            loc: 'Shanghai Pudong Airport (PVG), China',
+            desc: 'Landed on cargo flight FX 608 in Shanghai — awaiting transfer to Guangzhou (CAN)',
+            zhLoc: '中国上海浦东机场 (PVG)',
+            zhDesc: '货运航班 FX 608 已降落上海机场 —— 等待中转发往广州 (CAN)'
+          },
+          {
+            time: '2026-12-23 08:00 UTC+8',
+            loc: 'Singapore Changi (SIN)',
+            desc: 'Departed on cargo flight FX 608 bound for Shanghai (PVG)',
+            zhLoc: '新加坡樟宜机场 (SIN)',
+            zhDesc: '已搭乘货运航班 FX 608 起飞前往上海 (PVG)'
+          },
+          {
+            time: '2026-12-23 06:15 UTC+8',
+            loc: 'Singapore Changi (SIN)',
+            desc: 'Picked up from sender (齐小轩) & cleared for air cargo dispatch',
+            zhLoc: '新加坡樟宜机场 (SIN)',
+            zhDesc: '已从寄件人（齐小轩）揽收并完成航空发运审核'
+          }
+        ]
+      }
+    ],
+    chat: [
+      { from: 'admin', text: 'Welcome to FedEx Support! How can we help with your shipment?', time: '09:00' }
+    ],
+    support: [],
+    audit: ['System initialized']
+  };
+
+  const savedDB = JSON.parse(localStorage.getItem('fx_platform_v7') || 'null');
+  let db = savedDB ? { ...DEFAULT_DATA, ...savedDB } : { ...DEFAULT_DATA };
+  const savedIds = new Set((savedDB && savedDB.shipments || []).map(s => s.id));
+  db.shipments = [
+    ...(savedDB && savedDB.shipments || []),
+    ...DEFAULT_DATA.shipments.filter(s => !savedIds.has(s.id))
+  ];
+  let activeShipmentId = null;
+
+  function saveDB() { localStorage.setItem('fx_platform_v7', JSON.stringify(db)); }
+  function logAudit(msg) {
+    db.audit.unshift(`[${new Date().toLocaleString()}] ${msg}`);
+    saveDB();
+  }
+
+  function tField(ship, key) {
+    if (!ship) return '';
+    if (db.lang === 'zh' && ship.zh && ship.zh[key]) return ship.zh[key];
+    return ship[key] || '';
+  }
+
+  function stageLabel(idx) {
+    const st = STAGES[idx] || STAGES[0];
+    if (db.lang === 'zh') return { name: st.zhName, sub: st.zhSub };
+    return { name: st.name, sub: st.sub };
+  }
+
+  async function sha256Hex(text) {
+    const buf = new TextEncoder().encode(text);
+    const hash = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    document.querySelectorAll('#topNav button').forEach(b => b.classList.toggle('active', b.dataset.page === id));
+    if (id === 'admin') renderAdmin();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function toggleLang() {
+    db.lang = db.lang === 'en' ? 'zh' : 'en';
+    saveDB();
+    applyLang();
+  }
+
+  function applyLang() {
+    const zh = db.lang === 'zh';
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    document.title = zh ? ZH_UI.pageTitle : 'FedEx — Shipment Tracking & Cargo Visibility';
+    document.getElementById('langBtn').textContent = zh ? 'EN' : '中文';
+
+    const map = {
+      navHome: zh ? '首页' : 'Home',
+      navTrack: zh ? '追踪包裹' : 'Track Shipment',
+      navDetails: zh ? '包裹详情' : 'Shipment Details',
+      navHistory: zh ? '追踪历史' : 'Tracking History',
+      navServices: zh ? '运输服务' : 'Shipping Services',
+      navContact: zh ? '联系我们' : 'Contact Us',
+      navFaq: zh ? '常见问题' : 'FAQ',
+      navPrivacy: zh ? '隐私政策' : 'Privacy',
+      navTerms: zh ? '条款' : 'Terms',
+      navAdmin: zh ? '管理后台' : 'Admin',
+      heroTitle: zh ? '欢迎使用 FedEx' : 'Welcome to FedEx',
+      heroTag: zh ? '您的包裹，您的旅程，尽在掌握。' : 'Your packages. Your journey. Your visibility.',
+      heroSub: zh ? '随时查看最新包裹状态、航班时间与预计送达日期。' : 'Stay informed about your shipments with convenient package tracking and shipment information.',
+      trackBtn: zh ? '立即查询' : 'Track Shipment',
+      trackShortBtn: zh ? '查询' : 'Track',
+      trackPageTitle: zh ? '追踪您的包裹' : 'Track your shipment',
+      trackPageSub: zh ? '在下方输入您的 FedEx 运单号，查看最新包裹信息、配送进度与预计送达日期。' : 'Enter your FedEx tracking number below to view the latest available shipment information, delivery progress and estimated arrival date.',
+      servicesTitle: zh ? '我们的服务' : 'Our Services',
+      svcDomTitle: zh ? '国内运输' : 'Domestic shipping',
+      svcDomDesc: zh ? '覆盖中国大陆核心枢纽的可靠配送。' : 'Reliable delivery across mainland China hubs.',
+      svcIntlTitle: zh ? '国际运输' : 'International shipping',
+      svcIntlDesc: zh ? '从新加坡 (SIN) 至中国的航空快递货运。' : 'Express air cargo from Singapore (SIN) to China.',
+      svcExpTitle: zh ? '特快配送' : 'Express delivery',
+      svcExpDesc: zh ? '限时优先空运与快递中转。' : 'Time-definite priority air & courier transit.',
+      svcTrackTitle: zh ? '包裹追踪' : 'Package tracking',
+      svcTrackDesc: zh ? '精确匹配运单号校验与实时地图。' : 'Exact-match tracking ID validation & live map.',
+      svcNotifTitle: zh ? '物流通知' : 'Shipment notifications',
+      svcNotifDesc: zh ? '从揽收到签收全程掌握动态。' : 'Stay informed from collection through delivery.',
+      svcDelivTitle: zh ? '派送信息' : 'Delivery information',
+      svcDelivDesc: zh ? '航班起降时刻表与签收凭证。' : 'Flight takeoff/arrival schedules & proof of delivery.',
+      easierTitle: zh ? '让寄件更轻松' : 'Shipping made easier',
+      easierDesc: zh ? '从揽收到送达，让您更轻松地掌握包裹动态。安心追踪，随时知晓。' : 'We make it easier to stay informed about your shipments, from collection through delivery. Track confidently. Stay informed.',
+      assistTitle: zh ? '需要帮助？' : 'Need assistance?',
+      assistDesc: zh ? '我们的客服团队随时为您解答运单查询、追踪问题与派送信息。' : 'Our customer support team is available to help with shipment inquiries, tracking questions and delivery information.',
+      openChatBtn: zh ? '打开在线客服' : 'Open Live Chat'
+    };
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      if (map[el.dataset.i18n]) el.textContent = map[el.dataset.i18n];
+    });
+
+    const ph = zh ? '请输入运单号' : 'Enter your tracking number';
+    document.getElementById('homeTrackInput').placeholder = ph;
+    document.getElementById('trackInput').placeholder = ph;
+
+    if (activeShipmentId) {
+      const currentShip = db.shipments.find(s => s.id === activeShipmentId);
+      if (currentShip) renderShipmentViews(currentShip);
+    }
+  }
+
+  function buildChinaMapSVG(ship, interactive) {
+    const locLabel = tField(ship, 'currentLocation') || (db.lang === 'zh' ? ZH_UI.inTransitLabel : 'In Transit');
+    return `
+    <svg viewBox="0 0 600 430" ${interactive ? 'onclick="onAdminMapClick(event)"' : ''}>
+      <rect width="600" height="430" fill="#e0e7ff"/>
+      <path d="M120,140 L185,95 L265,95 L325,65 L405,70 L455,105 L495,120 L490,175 L505,215 L475,265 L425,305 L360,320 L295,300 L225,310 L170,275 L125,225 Z"
+            fill="#ffffff" stroke="#818cf8" stroke-width="2"/>
+      <circle cx="335" cy="395" r="7" fill="#4D148C"/>
+      <text x="348" y="399" font-size="12" font-weight="700" fill="#4D148C">${db.lang === 'zh' ? '新加坡 (SIN)' : 'Singapore (SIN)'}</text>
+      <line x1="335" y1="395" x2="${ship.mapX}" y2="${ship.mapY}" stroke="#4D148C" stroke-width="2.5"/>
+      <line x1="${ship.mapX}" y1="${ship.mapY}" x2="392" y2="286" stroke="#FF6600" stroke-width="3" stroke-dasharray="6,5"/>
+      <circle cx="415" cy="132" r="4" fill="#6b7280"/><text x="423" y="136" font-size="11" fill="#374151">${db.lang === 'zh' ? '北京 (PEK)' : 'Beijing (PEK)'}</text>
+      <circle cx="470" cy="215" r="4" fill="#6b7280"/><text x="478" y="219" font-size="11" fill="#374151">${db.lang === 'zh' ? '上海 (PVG)' : 'Shanghai (PVG)'}</text>
+      <circle cx="305" cy="228" r="4" fill="#6b7280"/><text x="242" y="224" font-size="11" fill="#374151">${db.lang === 'zh' ? '成都' : 'Chengdu'}</text>
+      <circle cx="405" cy="222" r="4" fill="#6b7280"/><text x="413" y="226" font-size="11" fill="#374151">${db.lang === 'zh' ? '武汉' : 'Wuhan'}</text>
+      <circle cx="392" cy="286" r="6" fill="#9ca3af" stroke="#fff" stroke-width="2"/><text x="315" y="284" font-size="11" font-weight="700" fill="#4b5563">${db.lang === 'zh' ? '广州 (CAN)' : 'Guangzhou (CAN)'}</text>
+      <circle cx="405" cy="298" r="4" fill="#6b7280"/><text x="413" y="302" font-size="11" fill="#374151">${db.lang === 'zh' ? '深圳' : 'Shenzhen'}</text>
+      <circle cx="${ship.mapX}" cy="${ship.mapY}" r="11" fill="#d97706" stroke="#fff" stroke-width="3"/>
+      <text x="${Math.max(16, Math.min(ship.mapX - 180, 240))}" y="${ship.mapY - 14}" font-size="11" font-weight="800" fill="#92400e">${locLabel}</text>
+    </svg>`;
+  }
+
+  function runTrackFrom(inputId) {
+    const raw = document.getElementById(inputId).value.trim().toUpperCase();
+    const errEl = document.getElementById(inputId === 'homeTrackInput' ? 'homeTrackError' : 'trackError');
+    const ship = db.shipments.find(s => s.id.toUpperCase() === raw);
+    if (!ship) {
+      const msg = db.lang === 'zh' ? ZH_UI.notFound : 'Tracking number not found. Exact match required—please double-check the code and try again.';
+      errEl.innerHTML = `<div class="alert alert-err">${msg}</div>`;
+      if (inputId === 'trackInput') document.getElementById('trackResult').innerHTML = '';
+      return;
+    }
+    errEl.innerHTML = '';
+    activeShipmentId = ship.id;
+    document.getElementById('trackInput').value = ship.id;
+    renderShipmentViews(ship);
+    showPage('track');
+  }
+
+  function renderShipmentViews(s) {
+    const zh = db.lang === 'zh';
+    const currentStage = stageLabel(s.statusIndex);
+    const stepsHtml = STAGES.map((_, idx) => {
+      const lbl = stageLabel(idx);
+      const cls = idx < s.statusIndex ? 'step done' : (idx === s.statusIndex ? 'step current' : 'step waiting');
+      const dotText = idx < s.statusIndex ? '✓' : (idx + 1);
+      return `<div class="${cls}"><div class="dot">${dotText}</div><div class="label">${lbl.name}</div><div class="sub">${lbl.sub}</div></div>`;
+    }).join('');
+
+    const holdBannerHtml = s.customsHold ? `
+      <div class="alert alert-hold">
+        <strong>${zh ? '海关扣留提示：' : 'Customs Hold Notice:'}</strong>
+        ${zh
+          ? '该包裹目前在上海海关总部接受查验（18:20 扣留），尚未放行；放行后前往广州 (CAN) 预计剩余 2小时30分钟。'
+          : 'This shipment is currently held at Shanghai Customs Headquarters (seized at 18:20) for inspection and has not yet been released for onward transit to Guangzhou (CAN) (2h 30m flight remaining).'}
+      </div>` : '';
+
+    const flightDurationText = zh ? '海关扣留中 · 放行后前往广州 2小时30分钟' : 'Customs Hold · 2h 30m left to CAN after release';
+
+    document.getElementById('trackResult').innerHTML = `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <div class="muted">${zh ? ZH_UI.trackingIdLabel : 'Tracking ID'}: <strong>${s.id}</strong></div>
+            <h2>${tField(s, 'origin')} → ${tField(s, 'destination')}</h2>
+          </div>
+          <div><span class="badge badge-transit">${currentStage.name}</span></div>
+        </div>
+        ${holdBannerHtml}
+        <div class="progress-bar">${stepsHtml}</div>
+        <div class="status-strip">
+          <div><div class="k">${zh ? ZH_UI.curHubLabel : 'Current Location'}</div><div class="v">${zh ? '上海海关总部 (PVG)' : 'Shanghai Customs HQ (PVG)'}</div></div>
+          <div><div class="k">${zh ? ZH_UI.nextStopLabel : 'Next Destination'}</div><div class="v">${zh ? '广州 (CAN)' : 'Guangzhou (CAN)'}</div></div>
+          <div><div class="k">${zh ? ZH_UI.timeLeftLabel : 'Remaining Flight Time'}</div><div class="v">${zh ? '2小时30分钟' : '2h 30m left'}</div></div>
+        </div>
+        <div class="flight-card">
+          <div class="flight-point"><div class="flight-code">SIN</div><div class="muted">${s.takeoff || 'TBD'}</div></div>
+          <div class="flight-line">${s.flight || (zh ? ZH_UI.flightLabel : 'Cargo Flight')} • ${flightDurationText}</div>
+          <div class="flight-point" style="text-align:right;"><div class="flight-code">CAN</div><div class="muted">${zh ? '等待海关放行' : 'Awaiting customs release'}</div></div>
+        </div>
+        <div class="map-wrap" style="margin-top:1rem;">${buildChinaMapSVG(s, false)}</div>
+        <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+          <button class="btn btn-purple btn-sm" onclick="showPage('details')">${zh ? ZH_UI.viewDetails : 'View Shipment Details'}</button>
+          <button class="btn btn-outline btn-sm" onclick="showPage('history')">${zh ? ZH_UI.viewHistory : 'View Tracking History'}</button>
+        </div>
+      </div>`;
+
+    const imgs = (Array.isArray(s.photos) && s.photos.length) ? s.photos : (s.photo ? [s.photo] : []);
+    document.getElementById('detailsContainer').innerHTML = `
+      <h2>${zh ? ZH_UI.detailsTitle : 'Shipment Details'} — ${s.id}</h2>
+      ${holdBannerHtml}
+      <div class="grid grid-2" style="margin-top:1rem;">
+        <div>
+          <p><strong>${zh ? ZH_UI.shipmentId : 'Shipment ID'}:</strong> ${s.shipmentId}</p>
+          <p><strong>${zh ? ZH_UI.sender : 'Sender'}:</strong> ${s.sender}</p>
+          <p><strong>${zh ? ZH_UI.recipient : 'Recipient'}:</strong> ${s.recipient}</p>
+          <p><strong>${zh ? ZH_UI.origin : 'Origin'}:</strong> ${tField(s, 'origin')}</p>
+          <p><strong>${zh ? ZH_UI.destination : 'Destination'}:</strong> ${tField(s, 'destination')}</p>
+          <p><strong>${zh ? ZH_UI.pkgType : 'Package Type'}:</strong> ${s.type}</p>
+          <p><strong>${zh ? ZH_UI.weight : 'Weight'}:</strong> ${s.weight}</p>
+          <p><strong>${zh ? ZH_UI.service : 'Service'}:</strong> ${tField(s, 'service')}</p>
+          <p><strong>${zh ? ZH_UI.shipDate : 'Ship Date'}:</strong> ${s.shipDate}</p>
+          <p><strong>${zh ? ZH_UI.eta : 'Estimated Delivery'}:</strong> ${zh ? '上海海关总部扣留中（放行后前往广州预计2小时30分钟）' : s.eta}</p>
+          <p><strong>${zh ? ZH_UI.contents : "What's Inside"}:</strong> ${tField(s, 'contents') || '—'}</p>
+        </div>
+        <div>
+          ${imgs.map(src => `<img src="${src}" alt="Package Photo" style="width:100%;max-width:220px;border-radius:8px;object-fit:cover;margin-right:8px;margin-bottom:8px;">`).join('')}
+        </div>
+      </div>`;
+
+    document.getElementById('historyContainer').innerHTML = `
+      <h2>${zh ? ZH_UI.historyTitle : 'Tracking History'} — ${s.id}</h2>
+      ${holdBannerHtml}
+      <div class="timeline" style="margin-top:1rem;">
+        ${s.events.map(ev => {
+          const evLoc = (zh && ev.zhLoc) ? ev.zhLoc : ev.loc;
+          const evDesc = (zh && ev.zhDesc) ? ev.zhDesc : ev.desc;
+          const holdCls = ev.hold ? 'tl-item hold' : 'tl-item';
+          return `<div class="${holdCls}"><div class="tl-date">${ev.time} • ${evLoc}</div><div><strong>${evDesc}</strong></div></div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  let isAdmin = false;
+  async function adminLogin() {
+    const val = document.getElementById('adminPassInput').value;
+    const digest = await sha256Hex(val);
+    if (digest === ADMIN_PASSCODE_SHA256) {
+      isAdmin = true;
+      document.getElementById('adminPassInput').value = '';
+      document.getElementById('adminLoginCard').style.display = 'none';
+      document.getElementById('adminPanel').style.display = 'block';
+      logAudit('Admin signed in');
+      renderAdmin();
+    } else {
+      document.getElementById('adminLoginErr').innerHTML = `<div class="alert alert-err">Incorrect passcode.</div>`;
+    }
+  }
+  function adminLogout() {
+    isAdmin = false;
+    document.getElementById('adminLoginCard').style.display = 'block';
+    document.getElementById('adminPanel').style.display = 'none';
+  }
+  function switchAdminTab(name, btn) {
+    ['shipments', 'create', 'inbox', 'audit'].forEach(t => document.getElementById('adm-' + t).style.display = t === name ? 'block' : 'none');
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAdmin();
+  }
+  function renderAdmin() {
+    if (!isAdmin) return;
+    const rows = db.shipments.map(s => `
+      <tr>
+        <td><strong>${s.id}</strong></td>
+        <td>${s.recipient}</td>
+        <td>${stageLabel(s.statusIndex).name}</td>
+        <td>${tField(s, 'currentLocation') || '—'}</td>
+        <td>
+          <button class="btn btn-sm btn-outline" onclick="editShipment('${s.id}')">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteShipment('${s.id}')">Del</button>
+        </td>
+      </tr>`).join('');
+    document.getElementById('admShipTable').innerHTML = `<tr><th>Tracking ID</th><th>Recipient</th><th>Status</th><th>Location</th><th>Actions</th></tr>${rows || '<tr><td colspan="5" class="muted">No shipments added yet.</td></tr>'}`;
+
+    const sel = document.getElementById('mapShipSelect');
+    const prev = sel.value;
+    sel.innerHTML = db.shipments.map(s => `<option value="${s.id}">${s.id} (${s.recipient})</option>`).join('');
+    if (prev && db.shipments.some(s => s.id === prev)) sel.value = prev;
+    const current = db.shipments.find(s => s.id === sel.value) || db.shipments[0];
+    if (current) document.getElementById('adminMapWrap').innerHTML = buildChinaMapSVG(current, true);
+    else document.getElementById('adminMapWrap').innerHTML = '';
+
+    document.getElementById('admChatList').innerHTML = db.chat.map(m => `<div class="msg ${m.from}" style="margin-bottom:0.35rem;"><strong>${m.from === 'admin' ? 'Admin' : 'Visitor'}</strong>: ${m.text}</div>`).join('');
+    document.getElementById('admSupportList').innerHTML = db.support.length ? db.support.map(r => `<div style="border-bottom:1px solid #eee;padding:0.4rem 0;"><strong>${r.name}</strong> (${r.track || 'No ID'}): ${r.msg}</div>`).join('') : 'No requests yet.';
+    document.getElementById('admAuditList').innerHTML = db.audit.map(a => `<div style="padding:0.2rem 0;border-bottom:1px dashed #e5e7eb;">${a}</div>`).join('');
+  }
+
+  function onAdminMapClick(e) {
+    const svg = e.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 600);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 430);
+    moveToPreset(`Map Pin (${x}, ${y})`, x, y);
+  }
+  function moveToPreset(label, x, y) {
+    const id = document.getElementById('mapShipSelect').value;
+    const s = db.shipments.find(item => item.id === id);
+    if (!s) return;
+    s.mapX = x; s.mapY = y; s.currentLocation = label;
+    if (s.zh) s.zh.currentLocation = label;
+    s.events.unshift({ time: new Date().toLocaleString(), loc: label, desc: `Package moved to ${label}`, zhLoc: label, zhDesc: `包裹已移动至 ${label}` });
+    saveDB();
+    logAudit(`Moved ${s.id} to ${label}`);
+    renderAdmin();
+    if (activeShipmentId === s.id) renderShipmentViews(s);
+  }
+
+  function saveShipment() {
+    const id = document.getElementById('fId').value.trim();
+    if (!id) { document.getElementById('formMsg').innerHTML = '<div class="alert alert-err">Tracking ID is required.</div>'; return; }
+    const existing = db.shipments.find(s => s.id === id);
+    const obj = {
+      id,
+      shipmentId: document.getElementById('fShipId').value || 'SHP-' + Date.now(),
+      sender: document.getElementById('fSender').value,
+      recipient: document.getElementById('fRecipient').value,
+      origin: document.getElementById('fOrigin').value,
+      destination: document.getElementById('fDest').value,
+      type: document.getElementById('fType').value,
+      weight: document.getElementById('fWeight').value,
+      service: document.getElementById('fService').value,
+      statusIndex: parseInt(document.getElementById('fStatus').value, 10),
+      customsHold: existing ? existing.customsHold : false,
+      shipDate: document.getElementById('fShipDate').value,
+      eta: document.getElementById('fEta').value,
+      flight: document.getElementById('fFlight').value,
+      takeoff: document.getElementById('fTakeoff').value,
+      landing: document.getElementById('fLanding').value,
+      duration: document.getElementById('fDuration').value,
+      photo: document.getElementById('fPhoto').value,
+      photos: existing ? existing.photos : [],
+      contents: document.getElementById('fContents').value,
+      mapX: existing ? existing.mapX : 470,
+      mapY: existing ? existing.mapY : 215,
+      currentLocation: existing ? existing.currentLocation : (document.getElementById('fOrigin').value || 'Origin'),
+      zh: existing ? existing.zh : {},
+      events: existing ? existing.events : [{ time: new Date().toLocaleString(), loc: document.getElementById('fOrigin').value || 'Origin', desc: 'Shipment information received' }]
+    };
+    if (existing) {
+      Object.assign(existing, obj);
+      logAudit(`Updated shipment ${id}`);
+    } else {
+      db.shipments.unshift(obj);
+      logAudit(`Created shipment ${id}`);
+    }
+    saveDB();
+    document.getElementById('formMsg').innerHTML = `<div class="alert alert-ok">Saved ${id}!</div>`;
+    renderAdmin();
+  }
+  function editShipment(id) {
+    const s = db.shipments.find(x => x.id === id);
+    if (!s) return;
+    document.getElementById('fId').value = s.id;
+    document.getElementById('fShipId').value = s.shipmentId || '';
+    document.getElementById('fSender').value = s.sender || '';
+    document.getElementById('fRecipient').value = s.recipient || '';
+    document.getElementById('fOrigin').value = s.origin || '';
+    document.getElementById('fDest').value = s.destination || '';
+    document.getElementById('fType').value = s.type || 'Parcel';
+    document.getElementById('fWeight').value = s.weight || '';
+    document.getElementById('fService').value = s.service || '';
+    document.getElementById('fStatus').value = s.statusIndex || 0;
+    document.getElementById('fShipDate').value = s.shipDate || '';
+    document.getElementById('fEta').value = s.eta || '';
+    document.getElementById('fFlight').value = s.flight || '';
+    document.getElementById('fTakeoff').value = s.takeoff || '';
+    document.getElementById('fLanding').value = s.landing || '';
+    document.getElementById('fDuration').value = s.duration || '';
+    document.getElementById('fPhoto').value = s.photo || '';
+    document.getElementById('fContents').value = s.contents || '';
+    switchAdminTab('create', document.querySelectorAll('.tab-btn')[1]);
+  }
+  function deleteShipment(id) {
+    db.shipments = db.shipments.filter(s => s.id !== id);
+    saveDB();
+    logAudit(`Deleted shipment ${id}`);
+    renderAdmin();
+  }
+  function clearForm() {
+    ['fId','fShipId','fSender','fRecipient','fOrigin','fDest','fWeight','fShipDate','fEta','fFlight','fTakeoff','fLanding','fDuration','fPhoto','fContents'].forEach(id => document.getElementById(id).value = '');
+  }
+
+  function submitSupportForm() {
+    const name = document.getElementById('ctName').value.trim();
+    const track = document.getElementById('ctTrack').value.trim();
+    const msg = document.getElementById('ctMsg').value.trim();
+    if (!name || !msg) { document.getElementById('ctStatus').innerHTML = '<div class="alert alert-err">Please enter your name and message.</div>'; return; }
+    db.support.unshift({ name, track, msg, time: new Date().toLocaleString() });
+    saveDB();
+    document.getElementById('ctStatus').innerHTML = '<div class="alert alert-ok">Message sent to support inbox.</div>';
+    document.getElementById('ctName').value = ''; document.getElementById('ctTrack').value = ''; document.getElementById('ctMsg').value = '';
+  }
+  function toggleChat(force) {
+    const box = document.getElementById('chatBox');
+    box.classList.toggle('open', typeof force === 'boolean' ? force : !box.classList.contains('open'));
+    renderChat();
+  }
+  function renderChat() {
+    const el = document.getElementById('chatMsgs');
+    el.innerHTML = db.chat.map(m => `<div class="msg ${m.from}">${m.text}</div>`).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+  function sendVisitorChat() {
+    const inp = document.getElementById('chatInput');
+    const txt = inp.value.trim();
+    if (!txt) return;
+    db.chat.push({ from: 'user', text: txt, time: new Date().toLocaleTimeString() });
+    saveDB();
+    inp.value = '';
+    renderChat();
+    if (isAdmin) renderAdmin();
+  }
+  function sendAdminReply() {
+    const inp = document.getElementById('admChatReply');
+    const txt = inp.value.trim();
+    if (!txt) return;
+    db.chat.push({ from: 'admin', text: txt, time: new Date().toLocaleTimeString() });
+    logAudit('Replied to visitor chat');
+    inp.value = '';
+    renderAdmin();
+    renderChat();
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(db.shipments, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'shipments.json'; a.click();
+  }
+  function exportCSV() {
+    const header = 'TrackingID,Sender,Recipient,Origin,Destination,Status,Location,Flight,Takeoff,Landing\n';
+    const body = db.shipments.map(s => `"${s.id}","${s.sender}","${s.recipient}","${s.origin}","${s.destination}","${STAGES[s.statusIndex].name}","${s.currentLocation}","${s.flight}","${s.takeoff}","${s.landing}"`).join('\n');
+    const blob = new Blob([header + body], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'shipments.csv'; a.click();
+  }
+
+  applyLang();
+</script>
+</body>
+</html>
